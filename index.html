@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>邮箱验证码生成器</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    html, body {
+      font-family: 'Segoe UI', sans-serif;
+      background: transparent !important;
+      overflow: hidden;
+      user-select: none;
+    }
+    
+    .container {
+      width: 480px;
+      height: 700px;
+      background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3a 50%, #0a0a1a 100%);
+      border-radius: 20px;
+      border: 1px solid #00ffff33;
+      box-shadow: 0 0 30px #00ffff22, inset 0 0 60px #00000088;
+      position: relative;
+      overflow: hidden;
+      -webkit-mask-image: -webkit-radial-gradient(white, black);
+    }
+    
+    /* 科幻背景动画 */
+    .bg-grid {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-image: 
+        linear-gradient(#00ffff08 1px, transparent 1px),
+        linear-gradient(90deg, #00ffff08 1px, transparent 1px);
+      background-size: 30px 30px;
+      animation: gridMove 20s linear infinite;
+    }
+    
+    @keyframes gridMove {
+      0% { transform: translate(0, 0); }
+      100% { transform: translate(30px, 30px); }
+    }
+    
+    .glow-line {
+      position: absolute;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #00ffff, transparent);
+      animation: glowMove 3s ease-in-out infinite;
+    }
+    
+    .glow-line:nth-child(1) { top: 20%; width: 100%; animation-delay: 0s; }
+    .glow-line:nth-child(2) { top: 50%; width: 100%; animation-delay: 1s; }
+    .glow-line:nth-child(3) { top: 80%; width: 100%; animation-delay: 2s; }
+    
+    @keyframes glowMove {
+      0%, 100% { opacity: 0; transform: translateX(-100%); }
+      50% { opacity: 0.5; transform: translateX(100%); }
+    }
+    
+    /* 标题栏 */
+    .titlebar {
+      height: 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 15px;
+      -webkit-app-region: drag;
+      position: relative;
+      z-index: 10;
+    }
+    
+    .titlebar-title {
+      color: #00ffff;
+      font-size: 14px;
+      text-shadow: 0 0 10px #00ffff;
+    }
+    
+    .titlebar-btns {
+      display: flex;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+    
+    .titlebar-btn {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    
+    .btn-minimize { background: #ffbd2e; }
+    .btn-close { background: #ff5f57; }
+    .titlebar-btn:hover { transform: scale(1.2); box-shadow: 0 0 10px currentColor; }
+    
+    /* 主内容 */
+    .content {
+      padding: 15px 25px;
+      position: relative;
+      z-index: 10;
+    }
+    
+    /* 标题 */
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    
+    .header h1 {
+      color: #00ffff;
+      font-size: 20px;
+      text-shadow: 0 0 20px #00ffff, 0 0 40px #00ffff44;
+      letter-spacing: 2px;
+    }
+    
+    .header .subtitle {
+      color: #666;
+      font-size: 11px;
+      margin-top: 5px;
+    }
+    
+    /* 信息卡片 */
+    .info-card {
+      background: #00000066;
+      border: 1px solid #00ffff33;
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 15px;
+      backdrop-filter: blur(10px);
+    }
+    
+    .info-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 10px;
+      background: #ffffff08;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      transition: all 0.3s;
+    }
+    
+    .info-row:hover {
+      border-color: #00ffff44;
+      background: #00ffff11;
+    }
+    
+    .info-row:last-child { margin-bottom: 0; }
+    
+    .info-icon {
+      font-size: 20px;
+      margin-right: 12px;
+      width: 30px;
+      text-align: center;
+    }
+    
+    .info-content {
+      flex: 1;
+    }
+    
+    .info-label {
+      color: #888;
+      font-size: 11px;
+      margin-bottom: 3px;
+    }
+    
+    .info-value {
+      color: #fff;
+      font-size: 14px;
+      word-break: break-all;
+    }
+    
+    .info-value.code {
+      color: #00ff88;
+      font-size: 24px;
+      font-weight: bold;
+      text-shadow: 0 0 10px #00ff88;
+    }
+    
+    .info-value.empty {
+      color: #666;
+      font-style: italic;
+    }
+    
+    .copy-btn {
+      background: linear-gradient(135deg, #00ffff22, #00ffff11);
+      border: 1px solid #00ffff44;
+      color: #00ffff;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.3s;
+    }
+    
+    .copy-btn:hover {
+      background: #00ffff33;
+      box-shadow: 0 0 15px #00ffff44;
+      transform: scale(1.05);
+    }
+    
+    .copy-btn:active {
+      transform: scale(0.95);
+    }
+    
+    .domain-input {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 14px;
+      width: 100%;
+      outline: none;
+    }
+    
+    .domain-input:disabled {
+      color: #fff;
+    }
+    
+    .domain-input:not(:disabled) {
+      border-bottom: 1px solid #00ffff;
+    }
+    
+    .edit-btn {
+      background: linear-gradient(135deg, #ffaa0022, #ffaa0011);
+      border: 1px solid #ffaa0044;
+      color: #ffaa00;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.3s;
+    }
+    
+    .edit-btn:hover {
+      background: #ffaa0033;
+      box-shadow: 0 0 15px #ffaa0044;
+    }
+    
+    .save-btn {
+      background: linear-gradient(135deg, #00ff8822, #00ff8811);
+      border: 1px solid #00ff8844;
+      color: #00ff88;
+    }
+    
+    .save-btn:hover {
+      background: #00ff8833;
+      box-shadow: 0 0 15px #00ff8844;
+    }
+    
+
+    
+    /* 按钮区 */
+    .buttons {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 15px;
+    }
+    
+    .main-btn {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: bold;
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .btn-generate {
+      background: linear-gradient(135deg, #00ffff, #0088ff);
+      color: #000;
+      box-shadow: 0 0 20px #00ffff44;
+    }
+    
+    .btn-generate:hover {
+      box-shadow: 0 0 30px #00ffff88;
+      transform: translateY(-2px);
+    }
+    
+    .btn-listen {
+      background: linear-gradient(135deg, #ff00ff44, #ff00ff22);
+      border: 1px solid #ff00ff66;
+      color: #ff00ff;
+    }
+    
+    .btn-listen:hover {
+      background: linear-gradient(135deg, #ff00ff66, #ff00ff44);
+      box-shadow: 0 0 20px #ff00ff44;
+      transform: translateY(-2px);
+    }
+    
+    .btn-listen.listening {
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 20px #ff00ff44; }
+      50% { box-shadow: 0 0 40px #ff00ff88; }
+    }
+    
+    .main-btn:active {
+      transform: translateY(0) scale(0.98);
+    }
+    
+    .main-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+    
+    /* 状态栏 */
+    .status-bar {
+      background: #00000066;
+      border: 1px solid #ffffff11;
+      border-radius: 8px;
+      padding: 12px 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #666;
+    }
+    
+    .status-dot.success { background: #00ff88; box-shadow: 0 0 10px #00ff88; }
+    .status-dot.warning { background: #ffaa00; box-shadow: 0 0 10px #ffaa00; }
+    .status-dot.error { background: #ff4444; box-shadow: 0 0 10px #ff4444; }
+    .status-dot.loading { background: #00ffff; animation: blink 1s infinite; }
+    
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    
+    .status-text {
+      color: #888;
+      font-size: 13px;
+      flex: 1;
+    }
+    
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="bg-grid"></div>
+    <div class="glow-line"></div>
+    <div class="glow-line"></div>
+    <div class="glow-line"></div>
+
+    
+    <div class="titlebar">
+      <span class="titlebar-title">⚡ CYBER MAIL</span>
+      <div class="titlebar-btns">
+        <div class="titlebar-btn btn-minimize" onclick="minimize()"></div>
+        <div class="titlebar-btn btn-close" onclick="closeApp()"></div>
+      </div>
+    </div>
+    
+    <div class="content">
+      <div class="header">
+        <h1>📧 验证码生成器</h1>
+        <div class="subtitle">VERIFICATION CODE GENERATOR v1.0</div>
+      </div>
+      
+      <div class="info-card">
+        <div class="info-row">
+          <span class="info-icon">🌐</span>
+          <div class="info-content">
+            <div class="info-label">注册域名</div>
+            <input type="text" class="domain-input" id="domainInput" disabled placeholder="example.com">
+          </div>
+          <button class="edit-btn" id="domainBtn" onclick="toggleDomainEdit()">编辑</button>
+        </div>
+        
+        <div class="info-row">
+          <span class="info-icon">📧</span>
+          <div class="info-content">
+            <div class="info-label">邮箱地址</div>
+            <div class="info-value" id="email">点击生成按钮开始</div>
+          </div>
+          <button class="copy-btn" onclick="copy('email')">复制</button>
+        </div>
+        
+        <div class="info-row">
+          <span class="info-icon">🔑</span>
+          <div class="info-content">
+            <div class="info-label">密码</div>
+            <div class="info-value" id="password">-</div>
+          </div>
+          <button class="copy-btn" onclick="copy('password')">复制</button>
+        </div>
+        
+        <div class="info-row">
+          <span class="info-icon">👤</span>
+          <div class="info-content">
+            <div class="info-label">用户名</div>
+            <div class="info-value" id="username">-</div>
+          </div>
+          <button class="copy-btn" onclick="copy('username')">复制</button>
+        </div>
+        
+        <div class="info-row">
+          <span class="info-icon">✅</span>
+          <div class="info-content">
+            <div class="info-label">验证码</div>
+            <div class="info-value code" id="code">-</div>
+          </div>
+          <button class="copy-btn" onclick="copy('code')">复制</button>
+        </div>
+      </div>
+      
+      <div class="buttons">
+        <button class="main-btn btn-generate" id="generateBtn" onclick="generate()">🚀 生成账号</button>
+      </div>
+      
+      <div class="status-bar">
+        <div class="status-dot" id="statusDot"></div>
+        <span class="status-text" id="statusText">就绪</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+    
+    const CONFIG = {
+      registerDomain: '',
+      receiverEmail: 'ygofo@mailto.plus',
+      pollInterval: 3000,
+      timeout: 120000
+    };
+    
+    let isEditingDomain = false;
+    
+    // 加载配置
+    async function loadConfig() {
+      const config = await ipcRenderer.invoke('loadConfig');
+      CONFIG.registerDomain = config.registerDomain || '';
+      document.getElementById('domainInput').value = CONFIG.registerDomain;
+    }
+    
+    // 切换域名编辑状态
+    async function toggleDomainEdit() {
+      const input = document.getElementById('domainInput');
+      const btn = document.getElementById('domainBtn');
+      
+      if (isEditingDomain) {
+        // 保存
+        const newDomain = input.value.trim();
+        if (!newDomain) {
+          setStatus('error', '❌ 请输入域名');
+          return;
+        }
+        CONFIG.registerDomain = newDomain;
+        await ipcRenderer.invoke('saveConfig', { registerDomain: newDomain });
+        input.disabled = true;
+        btn.textContent = '编辑';
+        btn.className = 'edit-btn';
+        isEditingDomain = false;
+        setStatus('success', '✅ 域名已保存');
+      } else {
+        // 编辑
+        input.disabled = false;
+        input.focus();
+        input.select();
+        btn.textContent = '保存';
+        btn.className = 'edit-btn save-btn';
+        isEditingDomain = true;
+      }
+    }
+    
+    // 初始化加载配置
+    loadConfig();
+    
+    const firstNames = ['James','John','Robert','Michael','William','David','Richard','Joseph','Thomas','Charles','Daniel','Matthew','Emma','Olivia','Ava','Isabella','Sophia','Mia','Charlotte','Amelia','Andrei','Ivan','Dmitri','Nikolai','Viktor','Boris'];
+    const lastNames = ['Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Wilson','Anderson','Taylor','Thomas','Moore','Jackson','Gavrilov','Petrov','Ivanov','Smirnov','Kuznetsov','Popov','Sokolov','Volkov'];
+    
+    let currentData = {};
+    let isListening = false;
+    
+    function generatePassword() {
+      const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const lower = 'abcdefghijklmnopqrstuvwxyz';
+      const digits = '0123456789';
+      const symbols = '!@#$%^&*()_+-=[]{}|;:,.<>?';
+      const all = upper + lower + digits + symbols;
+      
+      // 确保至少包含每种类型各一个
+      let password = [
+        upper[Math.floor(Math.random() * upper.length)],
+        lower[Math.floor(Math.random() * lower.length)],
+        digits[Math.floor(Math.random() * digits.length)],
+        symbols[Math.floor(Math.random() * symbols.length)]
+      ];
+      
+      // 填充剩余字符
+      for (let i = 4; i < 16; i++) {
+        password.push(all[Math.floor(Math.random() * all.length)]);
+      }
+      
+      // 打乱顺序
+      for (let i = password.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [password[i], password[j]] = [password[j], password[i]];
+      }
+      
+      return password.join('');
+    }
+    
+    function generateRandomStr(len) {
+      const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      return Array.from({length: len}, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    }
+    
+    async function generate() {
+      // 如果正在监听，点击则停止
+      if (isListening) {
+        stopListening();
+        setStatus('warning', '⏹️ 已停止监听');
+        return;
+      }
+      
+      // 检查是否已配置
+      if (!CONFIG.registerDomain || CONFIG.registerDomain === '') {
+        setStatus('warning', '⚠️ 请先设置注册域名');
+        return;
+      }
+      
+      const firstName = firstNames[Math.floor(Math.random() * firstNames.length)];
+      const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
+      
+      currentData = {
+        email: `${generateRandomStr(8)}@${CONFIG.registerDomain}`,
+        password: generatePassword(),
+        username: `${firstName} ${lastName}`,
+        code: ''
+      };
+      
+      document.getElementById('email').textContent = currentData.email;
+      document.getElementById('email').classList.remove('empty');
+      document.getElementById('password').textContent = currentData.password;
+      document.getElementById('username').textContent = currentData.username;
+      document.getElementById('code').textContent = '监听中...';
+      
+      // 更新按钮状态
+      const btn = document.getElementById('generateBtn');
+      btn.textContent = '⏹️ 停止';
+      btn.classList.add('listening');
+      
+      setStatus('loading', '📡 正在监听验证码...');
+      
+      // 直接开始监听
+      await startListening();
+    }
+    
+    async function startListening() {
+      isListening = true;
+      
+      const baseUrl = 'https://tempmail.plus/api';
+      const email = CONFIG.receiverEmail;
+      
+      try {
+        const existingRes = await fetch(`${baseUrl}/mails?email=${encodeURIComponent(email)}`);
+        const existing = await existingRes.json();
+        const knownIds = new Set(existing.mail_list?.map(m => m.mail_id) || []);
+        
+        const startTime = Date.now();
+        
+        while (isListening && Date.now() - startTime < CONFIG.timeout) {
+          const res = await fetch(`${baseUrl}/mails?email=${encodeURIComponent(email)}`);
+          const result = await res.json();
+          
+          if (result.mail_list) {
+            for (const mail of result.mail_list) {
+              if (!knownIds.has(mail.mail_id)) {
+                knownIds.add(mail.mail_id);
+                
+                const contentRes = await fetch(`${baseUrl}/mails/${mail.mail_id}?email=${encodeURIComponent(email)}`);
+                const content = await contentRes.json();
+                const code = extractVerificationCode(content.text || content.html || '');
+                
+                if (code) {
+                  currentData.code = code;
+                  document.getElementById('code').textContent = code;
+                  await ipcRenderer.invoke('copy', code);
+                  stopListening();
+                  setStatus('success', '✅ 验证码已获取并复制!');
+                  return;
+                }
+              }
+            }
+          }
+          
+          await new Promise(r => setTimeout(r, CONFIG.pollInterval));
+        }
+        
+        if (isListening) {
+          setStatus('error', '⏰ 监听超时');
+          stopListening();
+        }
+      } catch (err) {
+        setStatus('error', `❌ 错误: ${err.message}`);
+        stopListening();
+      }
+    }
+    
+    function stopListening() {
+      isListening = false;
+      const btn = document.getElementById('generateBtn');
+      btn.textContent = '🚀 生成账号';
+      btn.classList.remove('listening');
+    }
+    
+    async function copy(field) {
+      const value = currentData[field];
+      if (value) {
+        await ipcRenderer.invoke('copy', value);
+        setStatus('success', `📋 ${field === 'email' ? '邮箱' : field === 'password' ? '密码' : field === 'username' ? '用户名' : '验证码'}已复制`);
+      }
+    }
+    
+    function extractVerificationCode(text) {
+      if (!text) return null;
+      const patterns = [
+        /验证码[：:]\s*([A-Za-z0-9]{4,8})/i,
+        /code[：:\s]+([A-Za-z0-9]{4,8})/i,
+        /verification[：:\s]+([A-Za-z0-9]{4,8})/i,
+        /\b(\d{4,8})\b/,
+        /\b([A-Z0-9]{6})\b/
+      ];
+      for (const pattern of patterns) {
+        const match = text.match(pattern);
+        if (match) return match[1];
+      }
+      return null;
+    }
+    
+    function setStatus(type, text) {
+      const dot = document.getElementById('statusDot');
+      dot.className = 'status-dot ' + type;
+      document.getElementById('statusText').textContent = text;
+    }
+    
+    function minimize() { ipcRenderer.invoke('minimize'); }
+    function closeApp() { ipcRenderer.invoke('close'); }
+  </script>
+</body>
+</html>
